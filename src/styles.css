@@ -1,0 +1,181 @@
+@font-face {
+  font-family: "Grandstander";
+  src: url("./assets/grandstander-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Primitives: named by hue, used only below. */
+  --navy-900: #1d2445;
+  --navy-600: #4a5178;
+  --cream-50: #fff7e4;
+  --cream-200: #ead9b4;
+  --yellow-400: #ffc632;
+  --yellow-300: #ffd65f;
+  --orange-600: #b93a14;
+  --red-600: #c92a42;
+  --blue-700: #1f64ad;
+
+  /* Roles. */
+  --surface: var(--cream-50);
+  --surface-sunk: var(--cream-200);
+  --text: var(--navy-900);
+  --text-quiet: var(--navy-600);
+  --line: var(--navy-900);
+  --action: var(--yellow-400);
+  --action-hover: var(--yellow-300);
+  --sign: var(--orange-600);
+  --sign-text: var(--cream-50);
+  --danger: var(--red-600);
+  --gauge-rope: var(--orange-600);
+  --gauge-water: var(--blue-700);
+  --focus: var(--cream-50);
+
+  /* Type. */
+  --font: "Grandstander", "Trebuchet MS", "Verdana", sans-serif;
+  --type-label: 0.875rem;
+  --type-body: 1rem;
+  --type-value: 1.25rem;
+  --type-heading: 1.75rem;
+  --type-title: clamp(2.75rem, 1.2rem + 6.2vw, 5.5rem);
+
+  /* Space and shape. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --r-control: 16px;
+  --r-card: 24px;
+  --stroke: 3px;
+  --edge: max(12px, env(safe-area-inset-left));
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { overflow: hidden; overscroll-behavior: none; background: #174f93; color: var(--text); font: 500 var(--type-body) / 1.5 var(--font); }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.number { font-variant-numeric: tabular-nums; }
+
+.stage { position: fixed; inset: 0; overflow: hidden; outline: none; }
+.view, .flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.view { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.flat { pointer-events: none; }
+
+/* A two-colour ring reads on the scene, on cream and on yellow. */
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; box-shadow: 0 0 0 7px var(--line); }
+
+/* Controls */
+.primary, .secondary {
+  min-height: 56px; padding: var(--s2) var(--s5) var(--s1);
+  border: var(--stroke) solid var(--line); border-block-end-width: 7px; border-radius: var(--r-control);
+  font-size: var(--type-value); font-weight: 800; line-height: 1.2;
+}
+.primary { background: var(--action); }
+.secondary { background: var(--surface); }
+.primary:disabled { cursor: default; opacity: 0.6; }
+.round {
+  display: grid; place-items: center; inline-size: 48px; block-size: 48px; padding: 0;
+  border: var(--stroke) solid var(--line); border-radius: var(--r-control); background: var(--surface);
+}
+.hook {
+  position: absolute; inset-inline-end: max(16px, env(safe-area-inset-right)); inset-block-end: max(16px, env(safe-area-inset-bottom));
+  display: grid; place-items: center; place-content: center; inline-size: 96px; min-block-size: 96px; padding: var(--s2);
+  border: var(--stroke) solid var(--line); border-block-end-width: 7px; border-radius: 32px;
+  background: var(--surface); font-weight: 800; line-height: 1.2;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.hook[data-ready="true"] { background: var(--action); }
+.hook kbd { font: 500 var(--type-label) / 1.2 var(--font); }
+@media (hover: hover) {
+  .primary:hover:enabled, .hook[data-ready="true"]:hover { background: var(--action-hover); }
+  .secondary:hover, .round:hover { background: var(--surface-sunk); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: scale 120ms ease-out, background-color 120ms ease-out; }
+  button:active:enabled { scale: 0.96; }
+}
+
+/* Panels */
+.card { background: var(--surface); border: var(--stroke) solid var(--line); border-radius: var(--r-card); padding: var(--s5); }
+.menu {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: var(--s4);
+  padding: max(72px, env(safe-area-inset-top)) var(--edge) max(16px, env(safe-area-inset-bottom)); pointer-events: none; overflow-y: auto;
+}
+.menu > * { pointer-events: auto; }
+h1 {
+  max-inline-size: 5.3em; padding: 0.22em 0.4em 0.12em; background: var(--sign); color: var(--sign-text);
+  border: 4px solid var(--line); border-radius: 0.3em; rotate: -2deg;
+  font-size: var(--type-title); font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; text-align: center; text-wrap: balance;
+}
+.menu .card { display: grid; gap: var(--s4); inline-size: min(100%, 420px); }
+.lead { font-size: var(--type-value); font-weight: 500; line-height: 1.4; text-wrap: pretty; }
+.controls { display: grid; gap: var(--s1); }
+.controls div { display: grid; grid-template-columns: 6.5em 1fr; gap: var(--s2); }
+.controls dt { font-weight: 800; }
+.controls dd { color: var(--text-quiet); }
+.best { padding-block-start: var(--s2); }
+.error { color: var(--danger); font-weight: 800; }
+
+.veil { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s4); overflow-y: auto; overscroll-behavior: contain; background: rgb(29 36 69 / 0.45); }
+.dialog { display: grid; gap: var(--s5); inline-size: min(100%, 420px); }
+h2 { font-size: var(--type-heading); font-weight: 800; line-height: 1.1; text-wrap: balance; }
+.actions { display: grid; gap: var(--s3); }
+.result { display: grid; gap: var(--s4); }
+.total { display: block; font-size: var(--type-title); font-weight: 800; line-height: 1; }
+.result dl { display: grid; gap: var(--s1); }
+.result dl div { display: flex; justify-content: space-between; gap: var(--s4); }
+.result dd { font-weight: 800; }
+.tip { color: var(--text-quiet); text-wrap: pretty; }
+.label { font-size: var(--type-label); font-weight: 800; line-height: 1.2; }
+
+/* Round display */
+.corner { position: absolute; inset-block-start: max(12px, env(safe-area-inset-top)); inset-inline-end: max(12px, env(safe-area-inset-right)); display: flex; gap: var(--s3); }
+.hud {
+  position: absolute; inset-block-start: max(12px, env(safe-area-inset-top)); inset-inline: var(--edge);
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); pointer-events: none;
+}
+.plate { background: var(--surface); border: var(--stroke) solid var(--line); border-radius: var(--r-control); padding: var(--s1) var(--s3); }
+.score { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: var(--s2); min-block-size: 48px; }
+.score .number { font-size: var(--type-value); font-weight: 800; line-height: 1.2; }
+.gauge { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s1) var(--s2); padding-block: var(--s2); }
+.gauge .number { font-weight: 800; line-height: 1.2; }
+.gauge[data-low="true"] .number { color: var(--danger); }
+.alert { margin-inline-start: var(--s1); font-weight: 800; }
+.track { grid-column: 1 / -1; block-size: 10px; border-radius: 5px; background: var(--surface-sunk); overflow: hidden; }
+.fill { display: block; block-size: 100%; border-radius: 5px; transform-origin: 0 50%; background: var(--gauge-rope); }
+[data-kind="engine"] .fill { background: var(--gauge-water); }
+.gauge[data-low="true"] .fill { background: var(--danger); }
+.hint {
+  position: absolute; inset-block-start: calc(max(12px, env(safe-area-inset-top)) + 124px); inset-inline: 0; margin-inline: auto;
+  inline-size: fit-content; max-inline-size: min(calc(100% - 24px), 30em); padding: var(--s2) var(--s4);
+  background: var(--text); color: var(--surface); border-radius: var(--r-control); font-weight: 800; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none;
+}
+.hint[data-tone="warn"] { background: var(--danger); }
+.hint[data-empty="true"] { visibility: hidden; }
+
+/* The gauge labels wrap here, so the hint moves down with them. */
+@media (max-width: 350px) { .hint { inset-block-start: 148px; } }
+/* Wide enough for the whole display on one row. */
+@media (min-width: 720px) {
+  .hud { inset-inline-end: auto; grid-template-columns: auto 190px 190px; }
+  .score { grid-column: auto; }
+  .hint { inset-block-start: 84px; }
+}
+/* Side by side: the panel leads, the truck gets the rest of the frame. */
+@media (min-width: 760px), (orientation: landscape) {
+  .menu { justify-content: center; align-items: flex-start; gap: var(--s5); padding-block: var(--s4); padding-inline-start: max(5vw, 16px, env(safe-area-inset-left)); }
+  h1 { text-align: start; }
+}
+/* Short frames, such as a phone on its side. */
+@media (max-height: 480px) {
+  :root { --type-title: 2.25rem; --type-value: 1.125rem; }
+  .menu { gap: var(--s3); }
+  .menu .card { gap: var(--s2); padding: var(--s3) var(--s4); inline-size: min(56%, 420px); }
+  h1 { max-inline-size: none; }
+  .menu .primary { min-height: 48px; }
+  .hook { inline-size: 84px; min-block-size: 84px; }
+  .veil .card { gap: var(--s3); padding: var(--s4); }
+}
