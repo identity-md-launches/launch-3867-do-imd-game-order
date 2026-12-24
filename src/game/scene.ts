@@ -268,6 +268,8 @@ export class Scene {
     this.colours.push(colour);
   }
   private colours: string[] = [];
+  /** Clock for motion that is only decoration. */
+  private idle = 0;
 
   // ---- Frame ----
 
@@ -275,10 +277,12 @@ export class Scene {
     this.time += dt;
     const u = this.water.material.uniforms;
     u.uLevel.value = sim.level;
-    u.uTime.value = this.time;
+    // With reduced motion ripples, bobbing and waving stand still. The level above still rises.
+    if (!reduced) this.idle = this.time;
+    u.uTime.value = this.idle;
     this.sea.position.y = sim.level - 0.06;
     this.placeTruck(sim, dt);
-    this.placeCars(sim, dt);
+    this.placeCars(sim, dt, reduced);
     this.placeCoils(sim);
     this.placeRope(sim);
     this.placeEffects(sim, dt);
@@ -337,7 +341,7 @@ export class Scene {
     const depth = sim.level - h(t.x, t.z);
     const sunk = sim.over === "flood";
     // In very deep water the truck floats a little, so the roof always stays in sight.
-    const y = Math.max((f + b) / 2, sim.level - 1.25) + (depth > 0.2 ? Math.sin(this.time * 3) * 0.03 : 0) - (sunk ? 0.25 : 0);
+    const y = Math.max((f + b) / 2, sim.level - 1.25) + (depth > 0.2 ? Math.sin(this.idle * 3) * 0.03 : 0) - (sunk ? 0.25 : 0);
     let turn = Math.atan2(Math.sin(t.heading - this.lastHeading), Math.cos(t.heading - this.lastHeading));
     this.lastHeading = t.heading;
     turn = dt > 0 ? turn / dt : 0;
@@ -351,7 +355,7 @@ export class Scene {
       w.rotation.set(0, i < 2 ? THREE.MathUtils.clamp(-turn * 0.12, -0.5, 0.5) : 0, 0);
       w.children[0].rotation.z = w.children[1].rotation.z = -(this.spin += (t.speed * dt) / 1.7);
     });
-    const on = Math.sin(this.time * 9) > 0;
+    const on = Math.sin(this.idle * 9) >= 0;
     (this.beacon.material as THREE.MeshBasicMaterial).color.set(on ? C.paper : C.action);
     this.truck.updateMatrixWorld();
     if (depth > 0.05 && t.speed > 2 && this.time > this.wakeAt) {
@@ -385,17 +389,17 @@ export class Scene {
     return v;
   }
 
-  private placeCars(sim: Sim, dt: number) {
+  private placeCars(sim: Sim, dt: number, reduced: boolean) {
     const live = new Set<number>();
     for (const c of sim.cars) {
       live.add(c.id);
       const v = this.carView(c);
-      const wave = this.time * 2.2 + c.id;
+      const wave = this.idle * 2.2 + c.id;
       const afloat = sim.level - 0.45 > sim.town.height(c.x, c.z);
       let x = c.x, z = c.z, y = this.carHeight(sim, c), size = 1.08;
       v.group.rotation.set(afloat ? Math.sin(wave) * 0.07 : 0, -c.heading, afloat ? Math.cos(wave * 0.8) * 0.06 : 0);
       const arms = c.state === "hooked" ? 0.35 : 0.9;
-      v.person.children.forEach((a, i) => { if (a.name === "arm") a.rotation.x = (i % 2 ? 1 : -1) * (0.75 + Math.sin(this.time * 11 + c.id + i) * arms * 0.7); });
+      v.person.children.forEach((a, i) => { if (a.name === "arm") a.rotation.x = (i % 2 ? 1 : -1) * (0.75 + Math.sin(this.idle * 11 + c.id + i) * arms * 0.7); });
       if (c.state === "saved") {
         // A hop into the garage door.
         const t = Math.min(1, c.age / 0.75);
@@ -412,7 +416,7 @@ export class Scene {
         if (!v.balloon) { v.balloon = this.balloonModel.clone(); v.person.add(v.balloon); }
         v.person.position.y += dt * (1.6 + c.age * 3.2);
         if (c.age < 1.2 && Math.random() < dt * 12) this.bubbles(c.x, c.z, sim.level);
-      } else if (c.state === "stuck" && afloat && Math.random() < dt * 0.9) this.ring(c.x, c.z, 2.2, 1.2);
+      } else if (c.state === "stuck" && afloat && !reduced && Math.random() < dt * 0.9) this.ring(c.x, c.z, 2.2, 1.2);
       v.group.position.set(x, y, z);
       v.group.scale.setScalar(size);
     }
@@ -426,8 +430,8 @@ export class Scene {
       let g = this.coils.get(c.id);
       if (!g) { g = this.coilModel.clone(); this.scene.add(g); this.coils.set(c.id, g); }
       const y = Math.max(sim.town.height(c.x, c.z), sim.level - 0.1);
-      g.position.set(c.x, y + 0.12 + Math.sin(this.time * 2.6 + c.id) * 0.1, c.z);
-      g.rotation.y = this.time * 0.9;
+      g.position.set(c.x, y + 0.12 + Math.sin(this.idle * 2.6 + c.id) * 0.1, c.z);
+      g.rotation.y = this.idle * 0.9;
       g.scale.setScalar(1.15);
       g.visible = c.life > 5 || Math.sin(this.time * 14) > -0.3;
     }
@@ -502,7 +506,7 @@ export class Scene {
     this.ringAlpha.needsUpdate = true;
 
     this.buoyAt.forEach((b, i) => {
-      this.m.makeTranslation(b.x, Math.max(b.g + 0.2, sim.level + Math.sin(this.time * 2 + i) * 0.08), b.z);
+      this.m.makeTranslation(b.x, Math.max(b.g + 0.2, sim.level + Math.sin(this.idle * 2 + i) * 0.08), b.z);
       this.buoys.setMatrixAt(i, this.m);
     });
     this.buoys.count = this.buoyAt.length;

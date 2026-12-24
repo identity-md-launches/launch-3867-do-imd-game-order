@@ -18,7 +18,7 @@ Interface tokens are in `:root` in `src/styles.css`, in two tiers. Components us
 | `--surface-sunk` | `#ead9b4` | Gauge tracks, hover on neutral buttons |
 | `--text`, `--line` | `#1d2445` | Text; outlines; hint background |
 | `--text-quiet` | `#4a5178` | Control descriptions, end-of-round tip |
-| `--action`, `--action-hover` | `#ffc632`, `#ffd65f` | The primary button; the Hook button when a throw is possible |
+| `--action`, `--action-hover` | `#ffc632`, `#ffd65f` | The primary button; the Hook button when a throw is possible and leaves some rope |
 | `--sign`, `--sign-text` | `#b93a14`, `#fff7e4` | Title sign |
 | `--danger` | `#c92a42` | Low rope, high engine water, warning hint. Always with a "!" or a sentence |
 | `--gauge-rope`, `--gauge-water` | `#b93a14`, `#1f64ad` | Gauge fills |
@@ -38,7 +38,7 @@ One family, Grandstander, a variable font at `src/assets/grandstander-latin-wght
 | `--type-body` | 16px | Body, controls, hints |
 | `--type-value` | 20px (18px in short frames) | Lead sentence, score, panel buttons |
 | `--type-heading` | 28px | Panel titles |
-| `--type-title` | 44 to 88px, fluid (36px in short frames) | Title sign, final score |
+| `--type-title` | 44 to 88px, fluid (36px in short frames) | Title sign, final score. The sign uses `--type-heading` up to 400px high, and up to 420px in both directions |
 
 Line height is 1.5 for body, 1.4 for the lead and 0.95 to 1.2 for short display text. Changing numbers use `.number` (tabular figures). Headings and hints use `text-wrap: balance`; the lead and tip use `pretty`. Canvas labels use the same family at 800 (`CANVAS_FONT` in `src/game/overlay.ts`).
 
@@ -49,9 +49,11 @@ Spacing tokens `--s1` to `--s5`: 4, 8, 12, 16, 24px. `.stage` is fixed to the wi
 - **Narrow:** title sign at the top, panel at the bottom, truck between them. During play the score is on the first row beside Pause and Sound, and both gauges are on the second. Up to 350px wide the hint moves down because a gauge label wraps.
 - **From 720px:** score and gauges share one row.
 - **From 760px, or any landscape frame:** the menu moves to the leading side and the camera shifts the truck into the free part (`placeCamera` in `src/game/scene.ts`).
-- **Up to 480px high:** smaller title and tighter panels.
+- **Up to 480px high:** smaller title and tighter panels. In portrait the menu panel keeps the full width, up to 420px. Only in landscape does it take 56% of the row, between 320 and 420px.
+- **Up to 400px high:** the smallest title sign, 8px veil padding, and the result shows the score and the stats side by side, so its heading and button are both in view.
+- **Up to 420px in both directions:** the title sign sits beside the Sound button.
 - **Camera:** at least 19.5m of street across and 23m down are in view at every shape.
-- **Markers:** elements with `data-cover` are measured, and edge markers move out from under them.
+- **Markers:** elements with `data-cover` are measured, and edge markers move out from under them. Edge markers also keep off each other: one that would cover another slides along its edge to the next free place, and its pointer still aims at its own car (`settle` in `src/game/overlay.ts`). Timers above a car in view stay on that car.
 
 ## Elevation & Depth
 
@@ -65,13 +67,13 @@ The interface has no shadows. Buttons get depth from a 7px bottom border. Dialog
 
 - **Primary and secondary buttons** (`.primary`, `.secondary`): 56px high. One primary per view.
 - **Round buttons** (`.round`): 48px, icon only, always with an `aria-label`.
-- **Hook button** (`.hook`): 96px, acts on press. `data-ready="true"` turns it yellow. Shows the Space key cap when the last input was not touch.
+- **Hook button** (`.hook`): 96px, acts on press. `data-ready="true"` turns it yellow. A throw that would take the last rope ends the round, so the button stays cream, the throw line says "Last rope" and the hint warns. Shows the Space key cap when the last input was not touch.
 - **Plate and gauge** (`.plate`, `Gauge`): name, value, track. `data-low="true"` switches value and fill to danger and adds "!".
 - **Hint** (`.hint`): one line of advice, a polite live region that stays mounted. `data-tone="warn"` for danger.
 - **Dialog** (`Dialog`): cream card on the veil, `aria-modal`, focus goes to its primary button, the rest of the interface is `inert`.
 - **Controls list** (`Controls`): switches between touch and keyboard wording.
 
-States: hover changes background only, on devices with hover. Press scales to 0.96 over 120ms. Focus is a cream ring inside a navy ring. With reduced motion there is no press scale, rain, camera drift, camera shake or label movement.
+States: hover changes background only, on devices with hover. Press scales to 0.96 over 120ms. Focus is a cream ring inside a navy ring. With reduced motion there is no press scale, rain, camera drift, camera shake or label movement, and ripples, bobbing, waving and the beacon stand still (`idle` in `src/game/scene.ts`). The water level still rises.
 
 ## Do's and Don'ts
 

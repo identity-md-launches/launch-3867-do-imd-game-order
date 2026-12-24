@@ -171,13 +171,15 @@ const cases = {
     await page.done();
   },
   async sizes() {
-    await Promise.all([[320, 568], [390, 844], [844, 390], [768, 1024], [2560, 1300]].map(async ([width, height]) => {
+    await Promise.all([[320, 568], [360, 480], [360, 360], [568, 320], [390, 844], [844, 390], [768, 1024], [2560, 1300]].map(async ([width, height]) => {
       const name = `${width}x${height}`;
       const page = await open(name, { viewport: { width, height }, ...(width < 900 ? phone : {}) });
       const inside = () => page.evaluate(() => [...document.querySelectorAll("button, h1, h2, .lead, .plate, .hint:not([data-empty=true])")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map((e) => e.className || e.tagName).join());
       await page.locator(".primary:enabled").waitFor();
       await page.waitForTimeout(400); await page.shot(`menu-${name}`);
       check(`${name}: menu fits`, (await inside()) === "", await inside());
+      const spill = await page.evaluate(() => { const c = document.querySelector(".card").getBoundingClientRect(); return [...document.querySelectorAll(".card *")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < c.left || r.right > c.right || r.bottom > Math.min(c.bottom, innerHeight); }).length; });
+      check(`${name}: the panel holds its text, button and controls`, spill === 0, `${spill} outside`);
       await page.click(".primary"); await phaseIs(page, "play"); await page.waitForTimeout(1000); await page.shot(`play-${name}`);
       check(`${name}: round display fits`, (await inside()) === "", await inside());
       await page.evaluate(() => { const s = window.tinyTowDebug.sim; s.score = 12840; s.rescued = 31; s.rope = 0; s.chain = []; });
@@ -185,6 +187,66 @@ const cases = {
       check(`${name}: result fits`, (await inside()) === "", await inside());
       await page.done();
     }));
+  },
+  async rope() {
+    const page = await open("rope", { viewport: { width: 390, height: 844 } });
+    await page.click(".primary"); await phaseIs(page, "play");
+    await page.evaluate(() => { const s = window.tinyTowDebug.sim, c = s.cars[0]; s.rope = 5; s.truck.x = 0; s.truck.z = 9; c.x = 6; c.z = 9; c.time = 30; });
+    await page.waitForFunction(() => window.tinyTowDebug.snapshot.cost === 5);
+    await page.waitForTimeout(150);
+    check("the last throw is announced", (await peek(page)).hint === "That throw uses your last rope and ends the round.");
+    await page.shot("last-rope");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(500); await page.shot("last-throw");
+    await page.locator(".dialog").waitFor();
+    const end = await peek(page);
+    check("the last metre ends the round at once", (await page.textContent("h2")) === "Out of rope" && end.sim.rope === 0 && end.sim.score === 0, `rope ${end.sim.rope} m, score ${end.sim.score}`);
+    await page.done();
+  },
+  async tabs() {
+    const a = await open("tabs", { viewport: { width: 900, height: 600 } });
+    const b = await a.context().newPage();
+    await b.goto(`${origin}/game/#debug`);
+    for (const [page, score, label] of [[a, 400, "New best score"], [b, 250, "Score"]]) {
+      await page.bringToFront();
+      await page.click(".primary"); await phaseIs(page, "play");
+      await page.evaluate((n) => { const s = window.tinyTowDebug.sim; s.score = n; s.rope = 0; }, score);
+      await page.locator(".dialog").waitFor();
+      check(`tab with ${score}: labelled "${label}", best is 400`, (await page.textContent(".result .label")) === label && (await page.textContent(".result dd")) === "400" && await page.evaluate(() => localStorage.getItem("tiny-tow-truck:best") === "400"));
+    }
+    await a.done();
+  },
+  async markers() {
+    const page = await open("markers", { viewport: { width: 390, height: 844 }, ...phone });
+    await page.tap(".primary"); await phaseIs(page, "play");
+    // Tapping a car that is out of range, with another one in range.
+    const at = await page.evaluate(() => { const g = window.tinyTowDebug, s = g.sim, c = s.cars[0]; s.truck.x = 0; s.truck.z = 9; c.x = 6; c.z = 9; s.nextCar = 99; const far = { ...c, id: 99, x: 0, z: 21 }; s.cars.push(far); return new Promise((ok) => setTimeout(() => ok(g.scene.project(far.x, g.scene.carHeight(s, far) + 1, far.z)), 2000)); });
+    await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(400);
+    const t = (await peek(page)).sim;
+    check("tapping a car out of range throws nothing", t.rope === 26 && t.chain.length === 0, `rope ${t.rope} m`);
+    // Five cars beyond the same edge, and one beyond another.
+    const near = await page.evaluate(() => {
+      const g = window.tinyTowDebug, s = g.sim, c = s.cars[0], o = g.overlay, timer = o.timer.bind(o);
+      s.cars = [[-34, 8], [-36, 9], [-38, 8.5], [-35, 10], [-37, 7], [0, -38]].map(([x, z], i) => ({ ...c, id: 200 + i, x, z }));
+      let seen = [];
+      o.timer = (...a) => { seen.push(a); timer(...a); };
+      return new Promise((ok) => requestAnimationFrame(() => { seen = []; requestAnimationFrame(() => {
+        let min = Infinity;
+        seen.forEach((m, i) => seen.slice(0, i).forEach((n) => { min = Math.min(min, Math.hypot(m[0] - n[0], m[1] - n[1])); }));
+        ok({ count: seen.length, min });
+      }); }));
+    });
+    await page.shot("edge-markers");
+    check("edge timers never cover each other", near.count === 6 && near.min >= 42, `${near.count} timers, closest ${near.min.toFixed(0)}px`);
+    await page.done();
+  },
+  async motion() {
+    const page = await open("motion", { viewport: { width: 900, height: 600 }, reducedMotion: "reduce" });
+    const water = () => page.evaluate(() => { const u = window.tinyTowDebug.scene.water.material.uniforms; return { time: u.uTime.value, level: u.uLevel.value }; });
+    const a = await water(); await page.waitForTimeout(600); const b = await water();
+    await page.click(".primary"); await phaseIs(page, "play"); await play(page, 2); const c = await water();
+    check("with reduced motion the ripples stand still and the level still rises", a.time === b.time && b.time === c.time && c.level > b.level, `level ${b.level.toFixed(3)} to ${c.level.toFixed(3)}`);
+    await page.done();
   },
   async webgl() {
     const page = await open("webgl", { viewport: { width: 390, height: 844 } }, "/game/favicon.svg");

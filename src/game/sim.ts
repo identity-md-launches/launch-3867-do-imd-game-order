@@ -121,12 +121,13 @@ export class Sim {
     this.advanceWater(dt);
     this.drive(dt, input);
     if (input.hook) this.throwHook(input.target);
+    // The round is over the moment the rope is gone, even with a car on the hook.
+    if (this.rope <= 0) return this.end("rope");
     this.tow(dt);
     this.updateCars(dt);
     this.updateCoils(dt);
     this.deliver();
     this.checkEngine(dt);
-    if (!this.over && this.rope <= 0 && this.chain.length === 0) this.end("rope");
   }
 
   private end(reason: EndReason) {
@@ -220,8 +221,8 @@ export class Sim {
   }
 
   private throwHook(id?: number) {
-    const picked = id === undefined ? undefined : this.cars.find((c) => c.id === id && this.inRange(c));
-    const car = picked ?? this.target();
+    // A picked car is a choice: out of range it is refused, never swapped for a nearer one.
+    const car = id === undefined ? this.target() : this.cars.find((c) => c.id === id && this.inRange(c));
     if (!car) return void this.events.push({ type: "nohook", why: "range" });
     if (this.chain.length >= RULES.maxChain) return void this.events.push({ type: "nohook", why: "full" });
     const cost = this.cost(car);

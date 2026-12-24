@@ -16,7 +16,7 @@ It is one static site: no server, no accounts, no network requests after the pag
 
 ## Rules
 
-- **Rope.** You start with 26 m. A throw uses as many metres as it flies, so closer is cheaper. Each rescue returns 1 m, and a floating coil gives 6 m.
+- **Rope.** You start with 26 m. A throw uses as many metres as it flies, so closer is cheaper. At 0 m the round is over at once, even with a car on the hook. Each rescue returns 1 m, and a floating coil gives 6 m.
 - **Water.** Pale water is safe. Dark water, past the broken white line, fills the engine. Leave it and the engine drains.
 - **Time.** Each car shows its seconds left. At zero its driver leaves by balloon and the car is lost.
 - **Score.** Each car is worth 100 plus 5 per second left, times the number of cars in the tow, up to three.
@@ -44,7 +44,7 @@ The browser check plays the built export with real key, mouse and touch input. P
 PLAYWRIGHT=/path/to/node_modules/playwright/index.mjs node tests/browser.mjs
 ```
 
-It takes case names (`keyboard`, `mouse`, `touch`, `sizes`, `webgl`, `frame`) to run only some. It opens the page with `#debug`, which exposes the running game as `window.tinyTowDebug`; without that hash nothing is exposed.
+It takes case names (`keyboard`, `mouse`, `touch`, `sizes`, `rope`, `tabs`, `markers`, `motion`, `webgl`, `frame`) to run only some. It opens the page with `#debug`, which exposes the running game as `window.tinyTowDebug`; without that hash nothing is exposed.
 
 ## Where things are
 

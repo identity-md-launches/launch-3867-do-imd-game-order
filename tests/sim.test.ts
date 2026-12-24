@@ -82,22 +82,37 @@ test("dark water floods the truck and lighter water drains it", () => {
   assert.equal(sim.over, "flood");
 });
 
-test("the round ends when the rope is gone and nothing is on the hook", () => {
+test("the round ends when the rope is gone", () => {
   const sim = new Sim(3);
   sim.rope = 0;
   sim.step(DT, idle);
   assert.equal(sim.over, "rope");
 });
 
-test("a car on the last metre of rope can still be delivered", () => {
+test("a throw that takes the last metre ends the round before anything can return rope", () => {
   const { sim, car } = withCar(4);
   sim.rope = sim.cost(car);
+  // A coil under the truck and a delivery in the same place would both give rope back.
+  sim.coils.push({ id: 98, x: sim.truck.x, z: sim.truck.z, life: 20 });
   sim.step(DT, { ...idle, hook: true });
-  assert.equal(sim.rope, 0);
-  assert.equal(sim.over, null);
+  assert.deepEqual(sim.events.map((e) => e.type), ["hook", "end"]);
   run(sim, idle, 0.5);
-  assert.equal(sim.rescued, 1);
-  assert.equal(sim.over, null);
+  assert.equal(sim.over, "rope");
+  assert.equal(sim.rope, 0);
+  assert.equal(sim.score, 0);
+});
+
+test("a picked car out of range is refused, not swapped for a nearer one", () => {
+  const { sim, car } = withCar(4);
+  const far = { ...car, id: 99, z: car.z + 30 };
+  sim.cars.push(far);
+  sim.step(DT, { ...idle, hook: true, target: 99 });
+  assert.equal(car.state, "stuck");
+  assert.equal(far.state, "stuck");
+  assert.equal(sim.rope, RULES.startRope);
+  assert.ok(sim.events.some((e) => e.type === "nohook" && e.why === "range"));
+  sim.step(DT, { ...idle, hook: true, target: car.id });
+  assert.equal(car.state, "hooked");
 });
 
 test("the water rises faster at each storm level", () => {

@@ -172,10 +172,31 @@ h2 { font-size: var(--type-heading); font-weight: 800; line-height: 1.1; text-wr
 /* Short frames, such as a phone on its side. */
 @media (max-height: 480px) {
   :root { --type-title: 2.25rem; --type-value: 1.125rem; }
-  .menu { gap: var(--s3); }
-  .menu .card { gap: var(--s2); padding: var(--s3) var(--s4); inline-size: min(56%, 420px); }
+  .menu { gap: var(--s2); }
+  .menu .card { gap: var(--s2); padding: var(--s3) var(--s4); }
+  .best { padding-block-start: 0; }
   h1 { max-inline-size: none; }
   .menu .primary { min-height: 48px; }
   .hook { inline-size: 84px; min-block-size: 84px; }
   .veil .card { gap: var(--s3); padding: var(--s4); }
+}
+/* Only beside the truck is the panel narrower than the frame, and never narrower than its text. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .menu .card { inline-size: min(100%, clamp(320px, 56%, 420px)); }
+}
+/* Very short frames: the menu and the whole result, heading to button, fit without scrolling. */
+@media (max-height: 400px) {
+  h1 { font-size: var(--type-heading); }
+  .menu { padding-block: var(--s1); }
+  .menu .card { padding-block: var(--s2); }
+  .menu .primary { min-height: 44px; }
+  .controls { gap: 0; }
+  .veil { padding: var(--s2); }
+  .veil .card { gap: var(--s2); }
+  .result { grid-template-columns: auto 1fr; align-items: center; gap: var(--s5); }
+}
+/* Small in both directions: the title moves up beside the sound button. */
+@media (max-height: 420px) and (max-width: 420px) {
+  h1 { font-size: var(--type-heading); }
+  .menu { align-items: flex-start; padding-block: var(--s3); }
 }

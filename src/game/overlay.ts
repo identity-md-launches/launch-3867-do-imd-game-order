@@ -10,6 +10,12 @@ export interface Stick { ox: number; oy: number; x: number; y: number }
 /** Screen areas the interface covers. Markers move out of them. */
 export interface Box { left: number; top: number; right: number; bottom: number }
 
+/** A placed marker: where it is, and the way its pointer points, or null without one. */
+interface Mark { x: number; y: number; a: number | null }
+/** The disc and the pointer of a marker, as circles. */
+const discs = (m: Mark) => (m.a === null ? [{ x: m.x, y: m.y, r: 22 }] : [{ x: m.x, y: m.y, r: 22 }, { x: m.x + Math.cos(m.a) * 25, y: m.y + Math.sin(m.a) * 25, r: 11 }]);
+const touching = (m: Mark, n: Mark) => discs(m).some((p) => discs(n).some((q) => Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r));
+
 export class Overlay {
   pops: Pop[] = [];
   private g: CanvasRenderingContext2D;
@@ -79,7 +85,8 @@ export class Overlay {
     const { g } = this;
     const a = scene.project(sim.truck.x, scene.carHeight(sim, sim.truck) + 1.6, sim.truck.z);
     const b = scene.project(c.x, scene.carHeight(sim, c) + 0.8, c.z);
-    const cost = sim.cost(c), ok = cost <= sim.rope;
+    // A throw that takes all the rope ends the round, so it is not offered in yellow.
+    const cost = sim.cost(c), ok = cost < sim.rope;
     g.setLineDash([9, 9]);
     g.lineDashOffset = -time * 26;
     g.lineWidth = 7; g.strokeStyle = C.ink;
@@ -89,7 +96,7 @@ export class Overlay {
     g.setLineDash([]);
     // The label sits beside the line, on its upper side.
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, side = dx < 0 ? -1 : 1;
-    this.label(ok ? `${cost} m` : "Too far", (a.x + b.x) / 2 + (dy / len) * side * (ok ? 28 : 46), (a.y + b.y) / 2 - (dx / len) * side * 20, 18, ok ? C.paper : "#ffb3a7");
+    this.label(ok ? `${cost} m` : cost === sim.rope ? "Last rope" : "Too far", (a.x + b.x) / 2 + (dy / len) * side * (ok ? 28 : 46), (a.y + b.y) / 2 - (dx / len) * side * 20, 18, ok ? C.paper : "#ffb3a7");
   }
 
   private markers(sim: Sim, scene: Scene, covered: Box[], time: number) {
@@ -111,23 +118,57 @@ export class Overlay {
       }
       return { x, y, off: Math.hypot(px - x, py - y) > 26, a: Math.atan2(py - y, px - x) };
     };
+    // Every marker keeps its own space. One that would cover another moves along its edge to the next free place.
+    const placed: Mark[] = [];
+    const under = (x: number, y: number) => covered.some((b) => x > b.left - pad && x < b.right + pad && y > b.top - pad && y < b.bottom + pad);
+    const settle = (px: number, py: number, s: { x: number; y: number; a: number }): Mark => {
+      const at = (x: number, y: number): Mark => ({ x, y, a: Math.atan2(py - y, px - x) });
+      const free = (m: Mark) => !placed.some((n) => touching(m, n));
+      let mark = at(s.x, s.y);
+      if (!free(mark)) {
+        const upright = Math.abs(px - s.x) > Math.abs(py - s.y);
+        search: for (const vertical of [upright, !upright]) {
+          for (let d = 2; d < Math.max(w, h); d += 2) {
+            for (const k of [d, -d]) {
+              const x = vertical ? s.x : s.x + k, y = vertical ? s.y + k : s.y;
+              if (x < pad || x > w - pad || y < pad || y > h - pad || under(x, y)) continue;
+              const m = at(x, y);
+              if (free(m)) { mark = m; break search; }
+            }
+          }
+        }
+      }
+      placed.push(mark);
+      return mark;
+    };
     // The garage arrow only matters with a car on the rope.
     if (sim.chain.length) {
       const t = scene.depotTop(sim);
       const p = scene.project(t.x, t.y, t.z);
       const s = spot(p.x, p.y);
-      if (s.off) this.garage(s.x, s.y, s.a);
-      else {
+      if (s.off) {
+        const m = settle(p.x, p.y, s);
+        this.garage(m.x, m.y, m.a!);
+      } else {
         const q = scene.project(DEPOT.x, sim.town.height(0, 0) + 0.1, DEPOT.z);
         const lift = Math.abs(Math.sin(time * 4)) * 9;
         this.arrowDown(q.x, q.y - 20 - lift);
       }
     }
-    for (const c of sim.cars) {
-      if (c.state !== "stuck" && c.state !== "hooked") continue;
+    const timers = sim.cars.filter((c) => c.state === "stuck" || c.state === "hooked").map((c) => {
       const p = scene.project(c.x, scene.carHeight(sim, c) + 3.5, c.z);
-      const s = spot(p.x, p.y);
-      this.timer(s.x, s.y, c.time, c.limit, s.off ? s.a : null, time);
+      return { c, p, s: spot(p.x, p.y) };
+    });
+    // Timers above a car in view stay on it. The ones at the edge fit in around them.
+    for (const { c, s } of timers) {
+      if (s.off) continue;
+      placed.push({ x: s.x, y: s.y, a: null });
+      this.timer(s.x, s.y, c.time, c.limit, null, time);
+    }
+    for (const { c, p, s } of timers) {
+      if (!s.off) continue;
+      const m = settle(p.x, p.y, s);
+      this.timer(m.x, m.y, c.time, c.limit, m.a, time);
     }
   }
 

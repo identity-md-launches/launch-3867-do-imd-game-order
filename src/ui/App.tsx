@@ -84,7 +84,7 @@ export function App() {
           data-cover
           type="button"
           className="hook"
-          data-ready={s.cost !== null && s.cost <= s.rope}
+          data-ready={s.cost !== null && s.cost < s.rope}
           onPointerDown={(e) => { e.preventDefault(); game?.hook(); }}
           onClick={(e) => { if (e.detail === 0) game?.hook(); }}
         >

@@ -158,6 +158,8 @@ export class Game {
     const wet = s.depth(s.truck.x, s.truck.z) > RULES.deep;
     if (wet && s.flood > 0.3) return { text: "Engine flooding. Drive to lighter water.", tone: "warn" };
     if (this.toast) return this.toast;
+    const next = s.chain.length < RULES.maxChain ? s.target() : null;
+    if (next && s.cost(next) === s.rope) return { text: "That throw uses your last rope and ends the round.", tone: "warn" };
     if (s.rope <= 5 && s.chain.length === 0) return { text: `Only ${s.rope} m of rope left. Get close first.`, tone: "warn" };
     if (s.rescued > 0) return null;
     if (s.chain.length) return { text: "Tow the car to the garage.", tone: "plain" };
@@ -177,7 +179,11 @@ export class Game {
     const reduced = this.reducedQuery.matches;
 
     if (this.phase === "play") this.simulate(dt);
-    else if (this.phase === "ending" && (this.endWait -= dt) <= 0) this.setPhase("over");
+    else if (this.phase === "ending") {
+      // The rules have stopped, but a last throw still flies to its car.
+      for (const c of this.sim.chain) c.age += dt;
+      if ((this.endWait -= dt) <= 0) this.setPhase("over");
+    }
     if (this.toast && (this.toast.left -= dt) <= 0) this.toast = null;
 
     const playing = this.phase === "play";
@@ -237,7 +243,7 @@ export class Game {
         break;
       case "nohook":
         sound.deny();
-        this.say(e.why === "range" ? "No car close enough. Drive nearer." : e.why === "rope" ? "Not enough rope from here. Drive nearer." : "Three cars is the limit. Tow them in.", "plain");
+        this.say(e.why === "range" ? "Too far to hook. Drive nearer." : e.why === "rope" ? "Not enough rope from here. Drive nearer." : "Three cars is the limit. Tow them in.", "plain");
         break;
       case "rescue": {
         const n = e.cars.length;
@@ -260,6 +266,8 @@ export class Game {
       case "splash": sound.splash(); scene.splash(s.truck.x, s.truck.z, s.level, 9); break;
       case "stage": sound.stage(); this.say(`Storm level ${e.stage}. The water rises faster.`, "plain", 2.6); break;
       case "end":
+        // Another tab may have saved a higher score since this one loaded.
+        this.best = Math.max(this.best, Number(load("best")) || 0);
         this.newBest = s.score > this.best;
         if (this.newBest) { this.best = s.score; save("best", String(s.score)); }
         sound.over(this.newBest);
@@ -333,11 +341,14 @@ export class Game {
   }
 
   private tapCar(x: number, y: number) {
+    let near = 52, id: number | undefined;
     for (const c of this.sim.cars) {
       if (c.state !== "stuck") continue;
       const p = this.scene.project(c.x, this.scene.carHeight(this.sim, c) + 1, c.z);
-      if (Math.hypot(p.x - x, p.y - y) < 52) return this.hook(c.id);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < near) { near = d; id = c.id; }
     }
+    if (id !== undefined) this.hook(id);
   }
 
   private setTouch(t: boolean) {
